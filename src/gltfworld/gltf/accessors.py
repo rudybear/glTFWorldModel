@@ -83,6 +83,11 @@ def _accessor_type_for_num_components(n: int) -> str:
 
 
 def _buffer_bytes(gltf: pygltflib.GLTF2, buffer_index: int) -> bytes:
+    # GLBv3 / glTF 2.1 documents loaded by gltfworld.gltf.document carry the
+    # bytes of every GLB-stored buffer (explicit ``buffer.chunk``) here.
+    glb_buffers = getattr(gltf, "_glb_buffers", None)
+    if glb_buffers and buffer_index in glb_buffers:
+        return glb_buffers[buffer_index]
     buffer = gltf.buffers[buffer_index]
     if buffer.uri is None:
         blob = gltf.binary_blob()
