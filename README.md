@@ -37,7 +37,29 @@ checkpoint and [DESIGN.md](DESIGN.md) for the full architecture writeup.
 | V8 | Physion external anchor: HDF5 -> real glTF conversion + OCP evaluation |
 | V9 / V9-prep | Articulated objects: KHR joints, trained joint-state estimator, all bars pass |
 | V9.1 | EGL context-lifecycle fix (single-process GPU test suite) |
-| V10 | Gap report, README, final documentation pass (this milestone) |
+| V10 | Gap report, README, final documentation pass |
+| 2.1 eval (branch `gltf21`) | glTF 2.1 draft re-evaluation of every gap ([docs/GAP_REPORT_2_1.md](docs/GAP_REPORT_2_1.md)) + opt-in 2.1 export (below) |
+
+### glTF 2.1 (draft) support: opt-in
+
+glTF 2.0 remains the default output and is byte-identical to before. The
+2.1 draft (KhronosGroup/glTF `draft-2.1` @ `895b1e2`) is available as an opt-in:
+
+```bash
+uv run gltfworld generate --out runs/x --episodes 2 --seed 0 --gltf-version 2.1
+uv run gltfworld convert ep.glb ep21.glb --gltf-version 2.1   # re-encode any episode
+```
+
+or `save_episode(ep, path, gltf_version="2.1")` in Python. A 2.1 episode has
+`asset.version/minVersion = "2.1"`, `uniqueIds` for every body/joint/camera/light,
+core `shapes` + per-body `boundingVolume` (duplicating, not replacing,
+`KHR_implicit_shapes`, which the physics draft still points at), and a **GLBv3**
+container whose static geometry and time series live in separate BIN chunks.
+All readers (`load_episode`, `inspect`, `convert`, OCP eval) accept GLBv2/GLBv3;
+the closed loop is unchanged. `gltfworld validate` does a structural 2.1 check
+(the Khronos validator is 2.0-only). Status: the Physion converter still emits
+2.0; no third-party 2.1 consumer exists to test interop. Findings per gap:
+[docs/GAP_REPORT_2_1.md](docs/GAP_REPORT_2_1.md).
 
 ## Results highlights
 
@@ -62,6 +84,9 @@ for the pre-training data-quality gate every model trained against.
   ~25 evidence-backed findings on where glTF succeeds/fails as a dynamic
   world-model transport, plus ranked recommendations for Khronos-track
   extension work.
+- **[docs/GAP_REPORT_2_1.md](docs/GAP_REPORT_2_1.md)** — every gap G1-G20 and
+  every recommendation re-read against the glTF 2.1 draft (closes / partial /
+  no change, with spec line references), plus what the opt-in 2.1 export does.
 - **[DESIGN.md](DESIGN.md)** — full architecture writeup, milestone by
   milestone, including every documented deviation from the original spec
   text and every honestly-reported "didn't meet the bar" finding.
@@ -121,12 +146,12 @@ Verified by an independent clean-room reproduction from the public clone
 what a stranger with no local data/checkpoints actually sees:
 
 - **Fast lane** (`uv run pytest -m "not gpu" -q`, right after `uv sync
-  --all-extras --dev`, no GPU needed): **336 passed, 17 skipped
+  --all-extras --dev`, no GPU needed): **453 passed, 17 skipped
   (Physion-data-dependent), 19 deselected** (gpu-marked).
 - **GPU lane** (`uv run pytest -q`, needs a GPU + working EGL context): **8
   passed, 11 skipped** until datasets/checkpoints exist locally.
 
-What unlocks the full figures (**353 passed / 19 deselected** on the fast
+What unlocks the full figures (**470 passed / 19 deselected** on the fast
 lane once the Physion archive is present -- 0 skipped, since all 17
 Physion-dependent skips convert to real passes; **18 passed + 1 xfail** on
 the gpu lane, i.e. every gpu-marked test, once datasets + trained

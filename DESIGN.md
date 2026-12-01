@@ -140,6 +140,31 @@ One `Episode` (`gltfworld.scene.episode`) = one GLB, built by
   A real caller putting an empty string into `ObjectSpec.parts` will not get
   it back after a real GLB save/load round trip.
 
+## glTF 2.1 opt-in export (branch `gltf21`)
+
+Evaluation and verdicts: [docs/GAP_REPORT_2_1.md](docs/GAP_REPORT_2_1.md).
+Pinned spec: KhronosGroup/glTF `draft-2.1` @ `895b1e2` (`docs/schemas/gltf21/`).
+
+- **2.0 is the default and unchanged** (byte-identical output; `save_episode`'s
+  `gltf_version="2.0"` path is the original pygltflib code).
+- `gltfworld.gltf.glb`: our own GLBv2/GLBv3 reader/writer (pygltflib cannot parse
+  GLBv3 and drops every 2.1 field). `gltfworld.gltf.document.load_gltf` returns a
+  `pygltflib.GLTF2` for any container flavour (raw 2.1 JSON via `raw_json`;
+  per-buffer chunk bytes consulted by `read_accessor`), so the decode path
+  (`episode_from_gltf`) and the closed loop are unchanged.
+- `gltfworld.scene.gltf21`: the 2.1 export is a post-pass over the 2.0 JSON, not a
+  second encoder: (1) `asset.version/minVersion = "2.1"`; (2) `uniqueIds`
+  (`obj_{object_id}`, `joint_{k}`, anchors, camera, lights, scene, animation,
+  state series; optional `id_prefix`); (3) core `shapes` duplicating
+  `KHR_implicit_shapes` (KHR physics still indexes the extension's array) plus
+  per-body `boundingVolume` (box/sphere; a box encloses cylinders); (4) buffers
+  split into static geometry and time series, each an explicit GLBv3 BIN chunk.
+- **Deliberate duplication**: shapes exist twice (extension + core) until the physics
+  draft says how colliders reference core shapes (open question G12/ambiguity 1).
+- Opt-in surfaces: `save_episode(..., gltf_version="2.1")`, `gltfworld generate[-articulated]
+  --gltf-version 2.1`, `gltfworld convert`. Not covered: the Physion converter,
+  external assets, mesh shapes, non-zero chunk encodings.
+
 ## Rendering (V2)
 
 `gltfworld.render.renderer.EpisodeRenderer` turns an in-memory `Episode`

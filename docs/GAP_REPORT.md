@@ -15,6 +15,13 @@ not from reading the spec and speculating. Every gap has a concrete code
 pointer to the workaround this project actually shipped, plus a measurement
 or JSON exhibit where one exists.
 
+> **glTF 2.1 update (2026-12-01):** every gap and recommendation below was
+> re-read against the glTF 2.1 draft in
+> [GAP_REPORT_2_1.md](GAP_REPORT_2_1.md) (closes / partial / no change, with
+> spec line references). Net: 2.1 closes none of G1-G14 outright; it partially
+> helps G5, G12 and the container/identity concerns, and that re-read also found
+> two claims here that are stale against the pinned physics draft (G11, G12).
+
 ## Executive summary
 
 **What we built.** A complete, working world-model pipeline that uses glTF
