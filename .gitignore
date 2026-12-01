@@ -21,3 +21,5 @@ dist/
 
 # hypothesis example database
 .hypothesis/
+!tests/fixtures/gltf21/**/*.glb
+!tests/fixtures/gltf21/*.glb
