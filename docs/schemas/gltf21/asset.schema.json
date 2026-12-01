@@ -1,0 +1,34 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schema.khronos.org/gltf/2.1/specification/asset.schema.json",
+    "title": "Asset",
+    "type": "object",
+    "description": "Metadata about the glTF asset.",
+    "$ref": "glTFProperty.schema.json",
+    "properties": {
+        "copyright": {
+            "type": "string",
+            "description": "The copyright message suitable for display to credit the content creator."
+        },
+        "generator": {
+            "type": "string",
+            "description": "The tool used to generate the asset."
+        },
+        "minVersion": {
+            "title": "Minimum Version",
+            "type": "string",
+            "description": "The minimum glTF version that the asset targets.",
+            "pattern": "^(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})$"
+        },
+        "thumbnail": {
+            "allOf" : [ { "$ref" : "glTFid.schema.json" } ],
+            "description": "The index of the image in the `images` array to use as a thumbnail for this asset. The image **SHOULD** be a common, widely-supported format, but **MAY** have any media type."
+        },
+        "version": {
+            "type": "string",
+            "description": "The glTF version that the asset targets.",
+            "pattern": "^(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})$"
+        }
+    },
+    "required": [ "version" ]
+}

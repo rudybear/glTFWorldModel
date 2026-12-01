@@ -1,0 +1,27 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schema.khronos.org/gltf/2.1/specification/animation.schema.json",
+    "title": "Animation",
+    "type": "object",
+    "description": "Descriptors of the animated properties (channels) and their keyframe data (samplers).",
+    "$ref": "glTFChildOfRootProperty.schema.json",
+    "properties": {
+        "channels": {
+            "type": "array",
+            "description": "An array of animation channels.",
+            "items": {
+                "$ref": "animation.channel.schema.json"
+            },
+            "minItems": 1
+        },
+        "samplers": {
+            "type": "array",
+            "description": "An array of animation samplers.",
+            "items": {
+                "$ref": "animation.sampler.schema.json"
+            },
+            "minItems": 1
+        }
+    },
+    "required": [ "channels", "samplers" ]
+}

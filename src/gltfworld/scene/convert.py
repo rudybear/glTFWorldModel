@@ -29,6 +29,8 @@ import pygltflib
 
 from gltfworld.ext import khr_physics, rwm
 from gltfworld.gltf.accessors import BufferAccumulator, read_accessor
+from gltfworld.gltf.document import load_gltf
+from gltfworld.scene import gltf21
 from gltfworld.scene.episode import Episode, StateSeries
 from gltfworld.scene.primitives import mesh_for
 from gltfworld.scene.scene import ArticulatedSpec, CameraSpec, LightSpec, ObjectSpec, SceneState
@@ -653,9 +655,26 @@ def episode_from_gltf(gltf: pygltflib.GLTF2) -> Episode:
 # --- file I/O -------------------------------------------------------------------
 
 
-def save_episode(ep: Episode, path: str | Path) -> None:
-    """Save ``ep`` as GLB (``.glb``) or, for debugging, glTF+bin (``.gltf``)."""
+def save_episode(
+    ep: Episode,
+    path: str | Path,
+    gltf_version: str = "2.0",
+    options: "gltf21.Gltf21Options | None" = None,
+) -> None:
+    """Save ``ep`` as GLB (``.glb``) or, for debugging, glTF+bin (``.gltf``).
+
+    ``gltf_version="2.0"`` (default) is the original, byte-stable pygltflib
+    path. ``gltf_version="2.1"`` is the opt-in glTF 2.1 draft export
+    (:mod:`gltfworld.scene.gltf21`): ``uniqueIds``, core ``shapes`` +
+    ``boundingVolume``, GLBv3 with separate static-geometry / time-series
+    BIN chunks (``.gltf`` output embeds both buffers as data URIs).
+    """
     path = Path(path)
+    if gltf_version == "2.1":
+        gltf21.save_episode_21(ep, path, options)
+        return
+    if gltf_version != "2.0":
+        raise ValueError(f"unsupported gltf_version {gltf_version!r} (expected '2.0' or '2.1')")
     gltf = episode_to_gltf(ep)
     if path.suffix.lower() == ".glb":
         gltf.save_binary(str(path))
@@ -664,6 +683,5 @@ def save_episode(ep: Episode, path: str | Path) -> None:
 
 
 def load_episode(path: str | Path) -> Episode:
-    """Load an Episode from a GLB (``.glb``) or glTF+bin (``.gltf``) file."""
-    gltf = pygltflib.GLTF2.load(str(path))
-    return episode_from_gltf(gltf)
+    """Load an Episode from a GLB (GLBv2 or GLBv3 / glTF 2.1) or glTF+bin (``.gltf``) file."""
+    return episode_from_gltf(load_gltf(path))

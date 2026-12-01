@@ -1,0 +1,27 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schema.khronos.org/gltf/2.1/specification/buffer.schema.json",
+    "title": "Buffer",
+    "type": "object",
+    "description": "Reference to a binary buffer resource.",
+    "$ref": "glTFChildOfRootProperty.schema.json",
+    "properties": {
+        "byteLength": {
+            "type": "integer",
+            "description": "The length of the buffer in bytes.",
+            "minimum": 1
+        },
+        "chunk": {
+            "allOf": [ { "$ref": "glTFid.schema.json" } ],
+            "description": "The index of the chunk that contains the buffer data.",
+            "gltf_detailedDescription": "The index of the chunk that contains the buffer data. If neither `chunk` nor `uri` is defined on buffer 0, then buffer 0 implicitly refers to chunk 1. There is no default chunk index for other buffers."
+        },
+        "uri": {
+            "title": "IRI (or URI)",
+            "type": "string",
+            "description": "The identifier used to retrieve the buffer data.",
+            "format": "iri-reference"
+        }
+    },
+    "required": [ "byteLength" ]
+}

@@ -55,6 +55,7 @@ def generate_dataset(
     hz: float = 30.0,
     render: bool = False,
     size: int = 256,
+    gltf_version: str = "2.0",
 ) -> GenerateResult:
     """Generate ``episodes`` ``wm-scenes-v1`` episodes seeded from ``seed``
     (episode ``i`` uses ``seed + i``, recorded in the manifest so any single
@@ -88,7 +89,7 @@ def generate_dataset(
         episode = Episode(scene=sampled.scene, series=series)
 
         episode_path = out_dir / f"ep_{i:06d}.glb"
-        save_episode(episode, episode_path)
+        save_episode(episode, episode_path, gltf_version=gltf_version)
         episode_paths.append(episode_path)
 
         if render:
@@ -108,6 +109,9 @@ def generate_dataset(
         "render_size": size if render else None,
         "git_describe": _git_describe(),
     }
+
+    if gltf_version != "2.0":  # 2.0 manifests stay byte-identical to pre-2.1 output
+        manifest["gltf_version"] = gltf_version
     manifest_path = out_dir / "manifest.json"
     manifest_path.write_text(json.dumps(manifest, indent=2))
 

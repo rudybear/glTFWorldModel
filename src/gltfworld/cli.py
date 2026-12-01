@@ -80,7 +80,52 @@ def run_validator(path: str) -> dict:
         ) from exc
 
 
+def _cmd_validate_21(path: str) -> int:
+    """Structural validation for glTF 2.1 files (the Khronos validator is 2.0-only)."""
+    from gltfworld.gltf.glb import GlbError, is_glb, read_glb
+    from gltfworld.scene import gltf21
+
+    raw = Path(path).read_bytes()
+    try:
+        container = read_glb(raw) if is_glb(raw) else None
+        doc = container.json if container else json.loads(raw.decode("utf-8"))
+    except (GlbError, ValueError) as exc:
+        print(f"gltfworld validate: {exc}", file=sys.stderr)
+        return 1
+    issues = gltf21.validate_gltf21(doc, container)
+    errors = [i for i in issues if not i.startswith("warning:")]
+    for issue in issues:
+        print(issue)
+    print(
+        f"gltfworld validate (glTF 2.1 structural; Khronos validator is 2.0-only): "
+        f"{len(errors)} error(s), {len(issues) - len(errors)} warning(s)",
+        file=sys.stderr,
+    )
+    return 0 if not errors else 1
+
+
+def _is_gltf21(path: str) -> bool:
+    from gltfworld.gltf.glb import GlbError, is_glb, read_glb
+
+    try:
+        raw = Path(path).read_bytes()
+        doc = read_glb(raw).json if is_glb(raw) else json.loads(raw.decode("utf-8"))
+    except (GlbError, ValueError, OSError):
+        return False
+    return str((doc.get("asset") or {}).get("version", "")).startswith("2.1")
+
+
+def _cmd_convert(src: str, dst: str, gltf_version: str) -> int:
+    from gltfworld.scene.convert import load_episode, save_episode
+
+    save_episode(load_episode(src), dst, gltf_version=gltf_version)
+    print(f"gltfworld convert: wrote glTF {gltf_version} episode to {dst}")
+    return 0
+
+
 def _cmd_validate(path: str) -> int:
+    if _is_gltf21(path):
+        return _cmd_validate_21(path)
     report = run_validator(path)
     issues = report.get("issues", {})
     num_errors = issues.get("numErrors", 0)
@@ -133,9 +178,9 @@ def _cmd_inspect(path: str) -> int:
                 f"handle={art.handle_object_id}"
             )
 
-    import pygltflib
+    from gltfworld.gltf.document import load_gltf
 
-    gltf = pygltflib.GLTF2.load(str(path))
+    gltf = load_gltf(path)
     used = gltf.extensionsUsed or []
     print(f"extensions used: {', '.join(used) if used else '(none)'}")
 
@@ -175,22 +220,28 @@ def _cmd_crosscheck(path: str, size: int, out: str | None) -> int:
     return 0 if result.iou >= 0.98 else 1
 
 
-def _cmd_generate(out: str, episodes: int, seed: int, steps: int, hz: float, render: bool, size: int) -> int:
+def _cmd_generate(
+    out: str, episodes: int, seed: int, steps: int, hz: float, render: bool, size: int, gltf_version: str = "2.0"
+) -> int:
     # Imported lazily: the `sim` extra (mujoco) isn't required just to run
     # validate/inspect/render/crosscheck.
     from gltfworld.datagen.generate import generate_dataset
 
-    result = generate_dataset(out, episodes, seed, steps=steps, hz=hz, render=render, size=size)
+    result = generate_dataset(out, episodes, seed, steps=steps, hz=hz, render=render, size=size, gltf_version=gltf_version)
     print(f"gltfworld generate: wrote {len(result.episode_paths)} episode(s) + manifest to {result.out_dir}")
     return 0
 
 
-def _cmd_generate_articulated(out: str, episodes: int, seed: int, steps: int, hz: float, render: bool, size: int) -> int:
+def _cmd_generate_articulated(
+    out: str, episodes: int, seed: int, steps: int, hz: float, render: bool, size: int, gltf_version: str = "2.0"
+) -> int:
     # Imported lazily: the `sim` extra (mujoco) isn't required just to run
     # validate/inspect/render/crosscheck.
     from gltfworld.datagen.generate_articulated import generate_articulated_dataset
 
-    result = generate_articulated_dataset(out, episodes, seed, steps=steps, hz=hz, render=render, size=size)
+    result = generate_articulated_dataset(
+        out, episodes, seed, steps=steps, hz=hz, render=render, size=size, gltf_version=gltf_version
+    )
     print(f"gltfworld generate-articulated: wrote {len(result.episode_paths)} episode(s) + manifest to {result.out_dir}")
     return 0
 
@@ -293,6 +344,13 @@ def main(argv: list[str] | None = None) -> int:
         "--size", type=int, default=256, help="square render size in pixels when --render is passed (default 256)"
     )
 
+    generate_parser.add_argument(
+        "--gltf-version",
+        choices=("2.0", "2.1"),
+        default="2.0",
+        help="output glTF version: 2.0 (default, unchanged) or the opt-in 2.1 draft (uniqueIds, shapes, GLBv3)",
+    )
+
     generate_articulated_parser = subparsers.add_parser(
         "generate-articulated",
         help="sample wm-articulated-v1 door/drawer scenes, simulate scripted pushes in MuJoCo, write GLB episodes + manifest",
@@ -308,6 +366,20 @@ def main(argv: list[str] | None = None) -> int:
     generate_articulated_parser.add_argument(
         "--size", type=int, default=256, help="square render size in pixels when --render is passed (default 256)"
     )
+
+    generate_articulated_parser.add_argument(
+        "--gltf-version",
+        choices=("2.0", "2.1"),
+        default="2.0",
+        help="output glTF version: 2.0 (default, unchanged) or the opt-in 2.1 draft (uniqueIds, shapes, GLBv3)",
+    )
+
+    convert_parser = subparsers.add_parser(
+        "convert", help="re-encode an episode GLB (2.0 or 2.1, GLBv2/v3) as glTF 2.0 or the opt-in 2.1 draft"
+    )
+    convert_parser.add_argument("src", help="input .glb/.gltf episode")
+    convert_parser.add_argument("dst", help="output .glb/.gltf path")
+    convert_parser.add_argument("--gltf-version", choices=("2.0", "2.1"), default="2.1", help="output version (default 2.1)")
 
     pack_parser = subparsers.add_parser("pack", help="pack a directory of ep_*.glb episodes into one safetensors file")
     pack_parser.add_argument("episodes_dir", help="directory of ep_*.glb episodes (+ manifest.json)")
@@ -340,12 +412,16 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_crosscheck(parsed.path, parsed.size, parsed.out)
     if parsed.command == "generate":
         return _cmd_generate(
-            parsed.out, parsed.episodes, parsed.seed, parsed.steps, parsed.hz, parsed.render, parsed.size
+            parsed.out, parsed.episodes, parsed.seed, parsed.steps, parsed.hz, parsed.render, parsed.size,
+            parsed.gltf_version,
         )
     if parsed.command == "generate-articulated":
         return _cmd_generate_articulated(
-            parsed.out, parsed.episodes, parsed.seed, parsed.steps, parsed.hz, parsed.render, parsed.size
+            parsed.out, parsed.episodes, parsed.seed, parsed.steps, parsed.hz, parsed.render, parsed.size,
+            parsed.gltf_version,
         )
+    if parsed.command == "convert":
+        return _cmd_convert(parsed.src, parsed.dst, parsed.gltf_version)
     if parsed.command == "pack":
         return _cmd_pack(parsed.episodes_dir, parsed.out_file, parsed.n_max)
     if parsed.command == "pack-articulated":

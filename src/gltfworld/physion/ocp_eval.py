@@ -43,9 +43,9 @@ import json
 from pathlib import Path
 
 import numpy as np
-import pygltflib
 import torch
 
+from gltfworld.gltf.document import load_gltf
 from gltfworld.eval.rollout import rollout
 from gltfworld.models.baselines import BallisticBaseline
 from gltfworld.physion.convert import (
@@ -226,7 +226,7 @@ def dynamics_track_contact_curve(trial: PhysionTrial, glb_path: Path, model, k_s
     pair, over the whole trial, using ``model`` for the unobserved tail
     (see :func:`role_position_track`) -- shared by the our-dynamics and
     ballistic tracks (only ``model`` differs)."""
-    gltf = pygltflib.GLTF2.load(str(glb_path))
+    gltf = load_gltf(glb_path)
     episode = episode_from_gltf(gltf)
     tensors = episode_to_tensors(_episode_for_contract(episode))
 
